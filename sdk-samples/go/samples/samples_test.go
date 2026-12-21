@@ -24,6 +24,7 @@ package samples
 import (
 	"bytes"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -163,9 +164,8 @@ func TestReadResource(t *testing.T) {
 	t.Log(buf.String())
 
 	got := buf.String()
-	assertContains(t, "ReadResource", got, "URI: "+resourceURI+"\n")
-	assertContains(t, "ReadResource", got, "MIME type: "+resourceMIMEType+"\n")
-	if _, text, ok := strings.Cut(got, "Text:\n"); !ok || strings.TrimSpace(text) == "" {
-		t.Errorf("ReadResource output has no text content:\n%s", got)
+	want := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(resourceURI+" ("+resourceMIMEType+"): ") + `[1-9]\d* characters$`)
+	if !want.MatchString(got) {
+		t.Errorf("ReadResource output doesn't match %q:\n%s", want, got)
 	}
 }

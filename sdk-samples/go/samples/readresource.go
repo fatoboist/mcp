@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -59,17 +60,17 @@ func ReadResource(w io.Writer, serverURL, projectID, uri string) error {
 		fmt.Fprintf(w, "The %s resource returned no contents.\n", uri)
 	}
 	for _, contents := range result.Contents {
-		fmt.Fprintf(w, "URI: %s\n", contents.URI)
 		// The MIME type is optional. MCP App UI resources use
 		// text/html;profile=mcp-app.
+		mimeType := ""
 		if contents.MIMEType != "" {
-			fmt.Fprintf(w, "MIME type: %s\n", contents.MIMEType)
+			mimeType = fmt.Sprintf(" (%s)", contents.MIMEType)
 		}
 		if contents.Blob != nil {
 			// The SDK decodes base64-encoded binary content into bytes.
-			fmt.Fprintf(w, "Blob: %d bytes\n", len(contents.Blob))
+			fmt.Fprintf(w, "%s%s: %d bytes\n", contents.URI, mimeType, len(contents.Blob))
 		} else {
-			fmt.Fprintf(w, "Text:\n%s\n", contents.Text)
+			fmt.Fprintf(w, "%s%s: %d characters\n", contents.URI, mimeType, utf8.RuneCountInString(contents.Text))
 		}
 	}
 	return nil
