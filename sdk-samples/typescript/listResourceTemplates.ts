@@ -60,7 +60,9 @@ export async function listResourceTemplates(serverUrl: string, projectId: string
     console.log('No resource templates found.');
   }
   for (const template of templates) {
-    console.log(`${template.uriTemplate} (${template.mimeType}): ${template.name}`);
+    // The MIME type is optional.
+    const mimeType = template.mimeType ? ` (${template.mimeType})` : '';
+    console.log(`${template.uriTemplate}${mimeType}: ${template.name}`);
   }
 }
 // [END mcp_resource_templates_list]

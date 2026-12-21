@@ -53,10 +53,15 @@ export async function listPrompts(serverUrl: string, projectId: string): Promise
     await client.close();
   }
 
+  if (prompts.length === 0) {
+    console.log('No prompts found.');
+  }
   for (const prompt of prompts) {
     // Each prompt lists the arguments that prompts/get accepts.
     const args = (prompt.arguments ?? []).map((argument) => argument.name);
-    console.log(`${prompt.name}(${args.join(', ')}): ${prompt.description}`);
+    const signature = `${prompt.name}(${args.join(', ')})`;
+    // The description is optional.
+    console.log(prompt.description ? `${signature}: ${prompt.description}` : signature);
   }
 }
 // [END mcp_prompts_list]

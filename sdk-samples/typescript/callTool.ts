@@ -65,16 +65,24 @@ export async function callTool(
     console.error(`error: The ${toolName} tool returned an error:`);
   }
 
-  // Unstructured content, such as text, for the model.
+  // Unstructured content, such as text, for the model. Other content types,
+  // such as images, audio, and embedded resources, aren't text, so print only
+  // their type.
   for (const block of result.content) {
     if (block.type === 'text') {
       print(block.text);
+    } else {
+      print(`[${block.type} content]`);
     }
   }
 
   // Structured content that matches the tool's outputSchema, if any.
   if (result.structuredContent !== undefined) {
     print(JSON.stringify(result.structuredContent, null, 2));
+  }
+
+  if (result.content.length === 0 && result.structuredContent === undefined) {
+    print(`The ${toolName} tool returned no content.`);
   }
 }
 // [END mcp_tools_call]

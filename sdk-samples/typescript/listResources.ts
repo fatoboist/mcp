@@ -53,8 +53,13 @@ export async function listResources(serverUrl: string, projectId: string): Promi
     await client.close();
   }
 
+  if (resources.length === 0) {
+    console.log('No resources found.');
+  }
   for (const resource of resources) {
-    console.log(`${resource.uri} (${resource.mimeType}): ${resource.name}`);
+    // The MIME type is optional.
+    const mimeType = resource.mimeType ? ` (${resource.mimeType})` : '';
+    console.log(`${resource.uri}${mimeType}: ${resource.name}`);
   }
 }
 // [END mcp_resources_list]

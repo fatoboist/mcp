@@ -68,9 +68,15 @@ export async function getPrompt(
   }
 
   // The rendered messages that an MCP client application passes to a model.
+  if (result.messages.length === 0) {
+    console.log(`The ${promptName} prompt returned no messages.`);
+  }
   for (const message of result.messages) {
     if (message.content.type === 'text') {
       console.log(`${message.role}: ${message.content.text}`);
+    } else {
+      // Other content types, such as images, aren't text.
+      console.log(`${message.role}: [${message.content.type} content]`);
     }
   }
 }

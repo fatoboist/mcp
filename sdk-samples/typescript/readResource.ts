@@ -59,13 +59,18 @@ export async function readResource(
     await client.close();
   }
 
+  if (result.contents.length === 0) {
+    console.log(`The ${uri} resource returned no contents.`);
+  }
   for (const contents of result.contents) {
+    // The MIME type is optional. MCP App UI resources use
+    // text/html;profile=mcp-app.
+    const mimeType = contents.mimeType ? ` (${contents.mimeType})` : '';
     if ('text' in contents) {
-      // MCP App UI resources use the text/html;profile=mcp-app MIME type.
-      console.log(`${contents.uri} (${contents.mimeType}): ${contents.text.length} characters`);
+      console.log(`${contents.uri}${mimeType}: ${contents.text.length} characters`);
     } else if ('blob' in contents) {
       // Binary content is base64-encoded.
-      console.log(`${contents.uri} (${contents.mimeType}): ${contents.blob.length} base64 characters`);
+      console.log(`${contents.uri}${mimeType}: ${contents.blob.length} base64 characters`);
     }
   }
 }

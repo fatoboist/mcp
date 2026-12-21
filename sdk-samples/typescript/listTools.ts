@@ -53,8 +53,12 @@ export async function listTools(serverUrl: string, projectId: string): Promise<v
     await client.close();
   }
 
+  if (tools.length === 0) {
+    console.log('No tools found.');
+  }
   for (const tool of tools) {
-    console.log(`${tool.name}: ${tool.description}`);
+    // The description is optional.
+    console.log(tool.description ? `${tool.name}: ${tool.description}` : tool.name);
   }
 }
 // [END mcp_tools_list]
