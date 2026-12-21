@@ -15,9 +15,11 @@
 """Shared authentication helper for the Google MCP server SDK samples."""
 
 # [START mcp_client_auth]
+import sys
 from collections.abc import Generator
 
 import google.auth
+import google.auth.exceptions
 from google.auth.transport.requests import Request
 import httpx2
 
@@ -28,7 +30,14 @@ class GoogleADCAuth(httpx2.Auth):
     """Adds a current OAuth 2.0 access token from ADC to each request."""
 
     def __init__(self) -> None:
-        self._credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM_SCOPE])
+        try:
+            self._credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM_SCOPE])
+        except google.auth.exceptions.DefaultCredentialsError as e:
+            print(
+                f"error: couldn't find Application Default Credentials: {e}",
+                file=sys.stderr,
+            )
+            raise
         self._request = Request()
 
     def auth_flow(
@@ -37,7 +46,11 @@ class GoogleADCAuth(httpx2.Auth):
         # Access tokens expire after about an hour. Refresh the token when it's
         # missing or expired, so long-running sessions keep working.
         if not self._credentials.valid:
-            self._credentials.refresh(self._request)
+            try:
+                self._credentials.refresh(self._request)
+            except google.auth.exceptions.GoogleAuthError as e:
+                print(f"error: couldn't get an access token: {e}", file=sys.stderr)
+                raise
         request.headers["Authorization"] = f"Bearer {self._credentials.token}"
         yield request
 
