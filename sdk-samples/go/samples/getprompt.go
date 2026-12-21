@@ -63,9 +63,22 @@ func GetPrompt(w io.Writer, serverURL, projectID, promptName string, arguments m
 	}
 
 	// The rendered messages that an MCP client application passes to a model.
+	if len(result.Messages) == 0 {
+		fmt.Fprintf(w, "The %s prompt returned no messages.\n", promptName)
+	}
 	for _, message := range result.Messages {
-		if text, ok := message.Content.(*mcp.TextContent); ok {
-			fmt.Fprintf(w, "%s: %s\n", message.Role, text.Text)
+		switch c := message.Content.(type) {
+		case *mcp.TextContent:
+			fmt.Fprintf(w, "%s: %s\n", message.Role, c.Text)
+		// Other content types aren't text, so print only their type.
+		case *mcp.ImageContent:
+			fmt.Fprintf(w, "%s: [image content]\n", message.Role)
+		case *mcp.AudioContent:
+			fmt.Fprintf(w, "%s: [audio content]\n", message.Role)
+		case *mcp.ResourceLink:
+			fmt.Fprintf(w, "%s: [resource_link content]\n", message.Role)
+		case *mcp.EmbeddedResource:
+			fmt.Fprintf(w, "%s: [resource content]\n", message.Role)
 		}
 	}
 	return nil

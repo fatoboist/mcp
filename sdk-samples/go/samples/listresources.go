@@ -48,6 +48,7 @@ func ListResources(w io.Writer, serverURL, projectID string) error {
 	// Follow NextCursor until the server returns every page. Transport,
 	// authentication, and protocol errors return an error. JSON-RPC errors
 	// are a *jsonrpc.Error with a Code.
+	count := 0
 	params := &mcp.ListResourcesParams{}
 	for {
 		result, err := session.ListResources(ctx, params)
@@ -55,12 +56,22 @@ func ListResources(w io.Writer, serverURL, projectID string) error {
 			return fmt.Errorf("resources/list: %w", err)
 		}
 		for _, resource := range result.Resources {
-			fmt.Fprintf(w, "%s (%s): %s\n", resource.URI, resource.MIMEType, resource.Name)
+			// The MIME type is optional.
+			if resource.MIMEType != "" {
+				fmt.Fprintf(w, "%s (%s): %s\n", resource.URI, resource.MIMEType, resource.Name)
+			} else {
+				fmt.Fprintf(w, "%s: %s\n", resource.URI, resource.Name)
+			}
+			count++
 		}
 		if result.NextCursor == "" {
 			break
 		}
 		params.Cursor = result.NextCursor
+	}
+
+	if count == 0 {
+		fmt.Fprintln(w, "No resources found.")
 	}
 	return nil
 }

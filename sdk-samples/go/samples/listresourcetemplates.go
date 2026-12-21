@@ -58,7 +58,12 @@ func ListResourceTemplates(w io.Writer, serverURL, projectID string) error {
 			return fmt.Errorf("resources/templates/list: %w", err)
 		}
 		for _, template := range result.ResourceTemplates {
-			fmt.Fprintf(w, "%s (%s): %s\n", template.URITemplate, template.MIMEType, template.Name)
+			// The MIME type is optional.
+			if template.MIMEType != "" {
+				fmt.Fprintf(w, "%s (%s): %s\n", template.URITemplate, template.MIMEType, template.Name)
+			} else {
+				fmt.Fprintf(w, "%s: %s\n", template.URITemplate, template.Name)
+			}
 			count++
 		}
 		if result.NextCursor == "" {

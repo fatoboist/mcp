@@ -49,6 +49,7 @@ func ListPrompts(w io.Writer, serverURL, projectID string) error {
 	// Follow NextCursor until the server returns every page. Transport,
 	// authentication, and protocol errors return an error. JSON-RPC errors
 	// are a *jsonrpc.Error with a Code.
+	count := 0
 	params := &mcp.ListPromptsParams{}
 	for {
 		result, err := session.ListPrompts(ctx, params)
@@ -60,12 +61,23 @@ func ListPrompts(w io.Writer, serverURL, projectID string) error {
 			for _, argument := range prompt.Arguments {
 				argumentNames = append(argumentNames, argument.Name)
 			}
-			fmt.Fprintf(w, "%s(%s): %s\n", prompt.Name, strings.Join(argumentNames, ", "), prompt.Description)
+			signature := fmt.Sprintf("%s(%s)", prompt.Name, strings.Join(argumentNames, ", "))
+			// The description is optional.
+			if prompt.Description != "" {
+				fmt.Fprintf(w, "%s: %s\n", signature, prompt.Description)
+			} else {
+				fmt.Fprintln(w, signature)
+			}
+			count++
 		}
 		if result.NextCursor == "" {
 			break
 		}
 		params.Cursor = result.NextCursor
+	}
+
+	if count == 0 {
+		fmt.Fprintln(w, "No prompts found.")
 	}
 	return nil
 }

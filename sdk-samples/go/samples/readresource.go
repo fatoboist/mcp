@@ -55,10 +55,16 @@ func ReadResource(w io.Writer, serverURL, projectID, uri string) error {
 		return fmt.Errorf("resources/read: %w", err)
 	}
 
+	if len(result.Contents) == 0 {
+		fmt.Fprintf(w, "The %s resource returned no contents.\n", uri)
+	}
 	for _, contents := range result.Contents {
 		fmt.Fprintf(w, "URI: %s\n", contents.URI)
-		// MCP App UI resources use the text/html;profile=mcp-app MIME type.
-		fmt.Fprintf(w, "MIME type: %s\n", contents.MIMEType)
+		// The MIME type is optional. MCP App UI resources use
+		// text/html;profile=mcp-app.
+		if contents.MIMEType != "" {
+			fmt.Fprintf(w, "MIME type: %s\n", contents.MIMEType)
+		}
 		if contents.Blob != nil {
 			// The SDK decodes base64-encoded binary content into bytes.
 			fmt.Fprintf(w, "Blob: %d bytes\n", len(contents.Blob))

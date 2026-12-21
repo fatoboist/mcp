@@ -59,8 +59,18 @@ func CallTool(w io.Writer, serverURL, projectID, toolName string, arguments map[
 	// Unstructured content, such as text, for the model.
 	var texts []string
 	for _, content := range result.Content {
-		if text, ok := content.(*mcp.TextContent); ok {
-			texts = append(texts, text.Text)
+		switch c := content.(type) {
+		case *mcp.TextContent:
+			texts = append(texts, c.Text)
+		// Other content types aren't text, so print only their type.
+		case *mcp.ImageContent:
+			texts = append(texts, "[image content]")
+		case *mcp.AudioContent:
+			texts = append(texts, "[audio content]")
+		case *mcp.ResourceLink:
+			texts = append(texts, "[resource_link content]")
+		case *mcp.EmbeddedResource:
+			texts = append(texts, "[resource content]")
 		}
 	}
 
@@ -81,6 +91,10 @@ func CallTool(w io.Writer, serverURL, projectID, toolName string, arguments map[
 			return fmt.Errorf("encode structured content: %w", err)
 		}
 		fmt.Fprintln(w, string(structured))
+	}
+
+	if len(result.Content) == 0 && result.StructuredContent == nil {
+		fmt.Fprintf(w, "The %s tool returned no content.\n", toolName)
 	}
 	return nil
 }
