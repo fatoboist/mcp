@@ -40,10 +40,11 @@ export async function callTool(
     { name: 'google-mcp-sdk-samples', version: '1.0.0' },
     { versionNegotiation: { mode: 'auto' } },
   );
-  await client.connect(await createAuthorizedTransport(serverUrl, projectId));
-
   let result: CallToolResult;
   try {
+    // Connecting sends the first request, so missing or invalid credentials
+    // throw here.
+    await client.connect(await createAuthorizedTransport(serverUrl, projectId));
     result = await client.callTool({ name: toolName, arguments: args });
   } catch (error) {
     // JSON-RPC errors throw ProtocolError. Transport and authentication

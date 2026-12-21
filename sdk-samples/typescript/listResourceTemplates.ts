@@ -34,10 +34,11 @@ export async function listResourceTemplates(serverUrl: string, projectId: string
     { name: 'google-mcp-sdk-samples', version: '1.0.0' },
     { versionNegotiation: { mode: 'auto' } },
   );
-  await client.connect(await createAuthorizedTransport(serverUrl, projectId));
-
   let templates: ResourceTemplateType[];
   try {
+    // Connecting sends the first request, so missing or invalid credentials
+    // throw here.
+    await client.connect(await createAuthorizedTransport(serverUrl, projectId));
     // Without a cursor, the SDK follows nextCursor and returns every page.
     ({ resourceTemplates: templates } = await client.listResourceTemplates());
   } catch (error) {

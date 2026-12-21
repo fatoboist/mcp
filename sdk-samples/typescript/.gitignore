@@ -1,1 +1,4 @@
 node_modules/
+
+# Samples don't commit lockfiles. package.json pins exact dependency versions.
+package-lock.json
