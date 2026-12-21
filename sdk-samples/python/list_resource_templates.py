@@ -56,7 +56,9 @@ async def list_resource_templates(server_url: str, project_id: str) -> None:
     if not templates:
         print("No resource templates found.")
     for template in templates:
-        print(f"{template.uri_template} ({template.mime_type}): {template.name}")
+        # The MIME type is optional.
+        mime_type = f" ({template.mime_type})" if template.mime_type else ""
+        print(f"{template.uri_template}{mime_type}: {template.name}")
 
 
 # [END mcp_resource_templates_list]

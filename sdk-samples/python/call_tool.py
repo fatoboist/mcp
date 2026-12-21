@@ -60,14 +60,21 @@ async def call_tool(
     if result.is_error:
         print(f"error: The {tool_name} tool returned an error:", file=output)
 
-    # Unstructured content, such as text, for the model.
+    # Unstructured content, such as text, for the model. Other content
+    # types, such as images, audio, and embedded resources, aren't text, so
+    # print only their type.
     for block in result.content:
         if isinstance(block, TextContent):
             print(block.text, file=output)
+        else:
+            print(f"[{block.type} content]", file=output)
 
     # Structured content that matches the tool's output_schema, if any.
     if result.structured_content is not None:
         print(result.structured_content, file=output)
+
+    if not result.content and result.structured_content is None:
+        print(f"The {tool_name} tool returned no content.", file=output)
 
 
 # [END mcp_tools_call]

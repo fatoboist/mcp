@@ -48,19 +48,17 @@ async def read_resource(server_url: str, project_id: str, uri: str) -> None:
                 )
                 raise
 
+    if not result.contents:
+        print(f"The {uri} resource returned no contents.")
     for contents in result.contents:
+        # The MIME type is optional. MCP App UI resources use
+        # text/html;profile=mcp-app.
+        mime_type = f" ({contents.mime_type})" if contents.mime_type else ""
         if isinstance(contents, TextResourceContents):
-            # MCP App UI resources use the text/html;profile=mcp-app MIME type.
-            print(
-                f"{contents.uri} ({contents.mime_type}): "
-                f"{len(contents.text)} characters"
-            )
+            print(f"{contents.uri}{mime_type}: {len(contents.text)} characters")
         elif isinstance(contents, BlobResourceContents):
             # Binary content is base64-encoded.
-            print(
-                f"{contents.uri} ({contents.mime_type}): "
-                f"{len(contents.blob)} base64 characters"
-            )
+            print(f"{contents.uri}{mime_type}: {len(contents.blob)} base64 characters")
 
 
 # [END mcp_resources_read]

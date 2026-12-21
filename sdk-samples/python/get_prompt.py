@@ -62,9 +62,14 @@ async def get_prompt(
         print(result.description)
 
     # The rendered messages that an MCP client application passes to a model.
+    if not result.messages:
+        print(f"The {prompt_name} prompt returned no messages.")
     for message in result.messages:
         if isinstance(message.content, TextContent):
             print(f"{message.role}: {message.content.text}")
+        else:
+            # Other content types, such as images, aren't text.
+            print(f"{message.role}: [{message.content.type} content]")
 
 
 # [END mcp_prompts_get]

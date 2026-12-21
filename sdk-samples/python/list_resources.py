@@ -53,8 +53,12 @@ async def list_resources(server_url: str, project_id: str) -> None:
                 )
                 raise
 
+    if not resources:
+        print("No resources found.")
     for resource in resources:
-        print(f"{resource.uri} ({resource.mime_type}): {resource.name}")
+        # The MIME type is optional.
+        mime_type = f" ({resource.mime_type})" if resource.mime_type else ""
+        print(f"{resource.uri}{mime_type}: {resource.name}")
 
 
 # [END mcp_resources_list]

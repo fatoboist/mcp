@@ -53,8 +53,11 @@ async def list_tools(server_url: str, project_id: str) -> None:
                 )
                 raise
 
+    if not tools:
+        print("No tools found.")
     for tool in tools:
-        print(f"{tool.name}: {tool.description}")
+        # The description is optional.
+        print(f"{tool.name}: {tool.description}" if tool.description else tool.name)
 
 
 # [END mcp_tools_list]

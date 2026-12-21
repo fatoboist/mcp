@@ -53,9 +53,13 @@ async def list_prompts(server_url: str, project_id: str) -> None:
                 )
                 raise
 
+    if not prompts:
+        print("No prompts found.")
     for prompt in prompts:
         argument_names = [argument.name for argument in prompt.arguments or []]
-        print(f"{prompt.name}({', '.join(argument_names)}): {prompt.description}")
+        signature = f"{prompt.name}({', '.join(argument_names)})"
+        # The description is optional.
+        print(f"{signature}: {prompt.description}" if prompt.description else signature)
 
 
 # [END mcp_prompts_list]
