@@ -28,11 +28,10 @@ with servers that support MCP version `2026-07-28` and with earlier servers.
 | `tools/list` | [`list_tools.py`](list_tools.py) | `mcp_tools_list` |
 | `tools/call` | [`call_tool.py`](call_tool.py) | `mcp_tools_call` |
 | `prompts/list` | [`list_prompts.py`](list_prompts.py) | `mcp_prompts_list` |
-| `prompts/get` | [`get_prompt.py`](get_prompt.py) | `mcp_prompts_get` |
 | `resources/list` | [`list_resources.py`](list_resources.py) | `mcp_resources_list` |
-| `resources/read` | [`read_resource.py`](read_resource.py) | `mcp_resources_read` |
-| `resources/templates/list` | [`list_resource_templates.py`](list_resource_templates.py) | `mcp_resource_templates_list` |
 | ADC authentication with token refresh, for long-running sessions | [`mcp_auth.py`](mcp_auth.py) | `mcp_client_auth` |
+
+For other MCP operations, such as `prompts/get`, `resources/read`, and `resources/templates/list`, see the [MCP Python SDK client documentation](https://py.sdk.modelcontextprotocol.io/client/) and reuse the same authenticated client setup.
 
 ## Before you begin
 
@@ -86,17 +85,8 @@ pytest samples_test.py -s -k test_list_tools
 | `list_tools` | `test_list_tools` | Cloud Quotas |
 | `call_tool` | `test_call_tool` | Cloud Quotas (`list_quota_infos` tool) |
 | `list_prompts` | `test_list_prompts` | Cloud Run |
-| `get_prompt` | `test_get_prompt` | Cloud Run (`deploy` prompt) |
 | `list_resources` | `test_list_resources` | Gemini Cloud Assist |
-| `list_resource_templates` | `test_list_resource_templates` | Gemini Cloud Assist |
-| `read_resource` | `test_read_resource` | Gemini Cloud Assist (`ui://geminicloudassist/canvas.html`) |
 | `mcp_auth` | `test_create_authorized_http_client` | Cloud Quotas |
-
-> **Note:** The Cloud Run `deploy` prompt returns instructions for a model to
-> deploy a Cloud Run service by using the `deploy_service_from_file_contents`
-> tool. `get_prompt.py` only prints the prompt messages and doesn't run any
-> tools. If you pass the messages to an agent that can call tools, the agent
-> can create a Cloud Run service in your project.
 
 ## Test the samples
 
