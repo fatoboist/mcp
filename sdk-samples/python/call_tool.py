@@ -15,14 +15,43 @@
 """Calls a tool on a Google MCP server (tools/call)."""
 
 # [START mcp_tools_call]
+import json
 import sys
 from typing import Any
 
+import google.auth
+import google.auth.exceptions
+from google.auth.transport.requests import Request
+import httpx2
 from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
 
-from mcp_auth import create_authorized_http_client
+
+def _create_http_client(project_id: str) -> httpx2.AsyncClient:
+    """Creates an ADC-authenticated HTTP client for Google MCP servers."""
+    # For long-running sessions, refresh expired tokens with an httpx2.Auth
+    # subclass (see mcp_auth.py).
+    try:
+        credentials, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        # Fetch the initial OAuth 2.0 access token.
+        credentials.refresh(Request())
+    except google.auth.exceptions.GoogleAuthError as e:
+        print(
+            f"error: couldn't authenticate with ADC for project {project_id!r}: {e}",
+            file=sys.stderr,
+        )
+        raise
+
+    headers = {
+        "Authorization": f"Bearer {credentials.token}",
+        "x-goog-user-project": project_id,
+    }
+    return httpx2.AsyncClient(
+        headers=headers, timeout=httpx2.Timeout(30.0, read=300.0)
+    )
 
 
 async def call_tool(
@@ -40,25 +69,30 @@ async def call_tool(
         tool_name: The tool to call, for example "list_quota_infos".
         arguments: The tool's input arguments, as defined by its input_schema.
     """
-    async with create_authorized_http_client(project_id) as http_client:
-        transport = streamable_http_client(server_url, http_client=http_client)
-        # The client negotiates the MCP protocol version with the server.
-        async with Client(transport) as client:
-            try:
+    try:
+        async with _create_http_client(project_id) as http_client:
+            transport = streamable_http_client(server_url, http_client=http_client)
+            # The client negotiates the MCP protocol version with the server.
+            async with Client(transport) as client:
                 result = await client.call_tool(tool_name, arguments)
-            except MCPError as e:
-                # Transport, authentication, and protocol errors raise MCPError.
-                print(
-                    f"error: tools/call failed with error {e.code}: {e}",
-                    file=sys.stderr,
-                )
-                raise
+    except* MCPError as group:
+        # Connection, authentication, and protocol errors raise MCPError. The
+        # SDK raises it inside task groups, so it arrives in an ExceptionGroup.
+        error = group
+        while isinstance(error, ExceptionGroup):
+            error = error.exceptions[0]
+        print(
+            f"error: tools/call for {tool_name!r} on {server_url} "
+            f"(project {project_id!r}) failed with error {error.code}: {error}",
+            file=sys.stderr,
+        )
+        raise
 
     # A tool that fails returns is_error=True instead of raising an exception,
     # so print its error details to stderr.
     output = sys.stderr if result.is_error else sys.stdout
     if result.is_error:
-        print(f"error: The {tool_name} tool returned an error:", file=output)
+        print(f"error: tool {tool_name!r} returned an error:", file=output)
 
     # Unstructured content, such as text, for the model. Other content
     # types, such as images, audio, and embedded resources, aren't text, so
@@ -71,7 +105,7 @@ async def call_tool(
 
     # Structured content that matches the tool's output_schema, if any.
     if result.structured_content is not None:
-        print(result.structured_content, file=output)
+        print(json.dumps(result.structured_content, indent=2), file=output)
 
     if not result.content and result.structured_content is None:
         print(f"The {tool_name} tool returned no content.", file=output)

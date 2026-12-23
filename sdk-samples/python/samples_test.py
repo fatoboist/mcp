@@ -28,6 +28,8 @@ import os
 import re
 
 import pytest
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
 from call_tool import call_tool
 from get_prompt import get_prompt
@@ -35,6 +37,7 @@ from list_prompts import list_prompts
 from list_resource_templates import list_resource_templates
 from list_resources import list_resources
 from list_tools import list_tools
+from mcp_auth import create_authorized_http_client
 from read_resource import read_resource
 
 pytestmark = pytest.mark.anyio
@@ -141,3 +144,14 @@ async def test_read_resource(capsys: pytest.CaptureFixture[str]) -> None:
     expected_prefix = re.escape(f"{RESOURCE_URI} (text/html;profile=mcp-app): ")
     assert re.search(rf"^{expected_prefix}[1-9]\d* characters$", out, re.MULTILINE)
     assert not err
+
+
+async def test_create_authorized_http_client() -> None:
+    async with create_authorized_http_client(PROJECT_ID) as http_client:
+        transport = streamable_http_client(
+            CLOUD_QUOTAS_MCP_URL, http_client=http_client
+        )
+        async with Client(transport) as client:
+            result = await client.list_tools()
+
+    assert TOOL_NAME in [tool.name for tool in result.tools]

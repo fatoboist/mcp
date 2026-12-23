@@ -12,11 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Shared authentication helper for the Google MCP server SDK samples."""
+"""Creates an HTTP client that authenticates to Google MCP servers with ADC.
+
+The client refreshes the OAuth 2.0 access token before it expires, so it suits
+long-running MCP sessions. The operation samples, such as list_tools.py, fetch
+one token at startup instead, to keep each sample short and self-contained.
+"""
 
 # [START mcp_client_auth]
+import asyncio
 import sys
-from collections.abc import Generator
+from collections.abc import AsyncGenerator
 
 import google.auth
 import google.auth.exceptions
@@ -40,14 +46,15 @@ class GoogleADCAuth(httpx2.Auth):
             raise
         self._request = Request()
 
-    def auth_flow(
+    async def async_auth_flow(
         self, request: httpx2.Request
-    ) -> Generator[httpx2.Request, httpx2.Response, None]:
-        # Access tokens expire after about an hour. Refresh the token when it's
-        # missing or expired, so long-running sessions keep working.
+    ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
+        # Access tokens expire after about an hour. Refresh the token off the
+        # event loop when it's missing or expired, so long-running sessions keep
+        # working without blocking async I/O.
         if not self._credentials.valid:
             try:
-                self._credentials.refresh(self._request)
+                await asyncio.to_thread(self._credentials.refresh, self._request)
             except google.auth.exceptions.GoogleAuthError as e:
                 print(f"error: couldn't get an access token: {e}", file=sys.stderr)
                 raise

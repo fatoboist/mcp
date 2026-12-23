@@ -3,12 +3,15 @@
 These samples show how to use the official
 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) to call
 [Google remote MCP servers](https://docs.cloud.google.com/mcp/overview). Each
-sample runs one MCP operation and shows what's specific to Google MCP servers:
+sample runs one MCP operation, is self-contained so that you can copy it into
+your own code, and shows what's specific to Google MCP servers:
 
 -   **Authentication:** an OAuth 2.0 access token from
     [Application Default Credentials (ADC)](https://docs.cloud.google.com/docs/authentication/application-default-credentials)
     and the `x-goog-user-project` quota project header, attached to the SDK's
-    HTTP client in [`mcp_auth.py`](mcp_auth.py).
+    HTTP client. Each operation sample fetches one access token when it starts.
+    For long-running sessions, use the client in [`mcp_auth.py`](mcp_auth.py),
+    which refreshes the token before it expires.
 -   **Endpoints:** the Google MCP server URL, passed in as `server_url`, for
     example `https://cloudquotas.googleapis.com/mcp`.
 -   **Error handling:** transport, authentication, and protocol errors raise
@@ -29,7 +32,7 @@ with servers that support MCP version `2026-07-28` and with earlier servers.
 | `resources/list` | [`list_resources.py`](list_resources.py) | `mcp_resources_list` |
 | `resources/read` | [`read_resource.py`](read_resource.py) | `mcp_resources_read` |
 | `resources/templates/list` | [`list_resource_templates.py`](list_resource_templates.py) | `mcp_resource_templates_list` |
-| Shared ADC authentication helper | [`mcp_auth.py`](mcp_auth.py) | `mcp_client_auth` |
+| ADC authentication with token refresh, for long-running sessions | [`mcp_auth.py`](mcp_auth.py) | `mcp_client_auth` |
 
 ## Before you begin
 
@@ -87,6 +90,7 @@ pytest samples_test.py -s -k test_list_tools
 | `list_resources` | `test_list_resources` | Gemini Cloud Assist |
 | `list_resource_templates` | `test_list_resource_templates` | Gemini Cloud Assist |
 | `read_resource` | `test_read_resource` | Gemini Cloud Assist (`ui://geminicloudassist/canvas.html`) |
+| `mcp_auth` | `test_create_authorized_http_client` | Cloud Quotas |
 
 > **Note:** The Cloud Run `deploy` prompt returns instructions for a model to
 > deploy a Cloud Run service by using the `deploy_service_from_file_contents`

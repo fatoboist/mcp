@@ -14,19 +14,46 @@
 
 """Gets a prompt from a Google MCP server (prompts/get).
 
-This sample only prints the prompt messages that the server returns. It
-doesn't send them to a model, so it doesn't run any tools that the prompt
-mentions.
+Prints the prompt messages that the server returns without sending them to a
+model or running any tools that the prompt mentions.
 """
 
 # [START mcp_prompts_get]
 import sys
 
+import google.auth
+import google.auth.exceptions
+from google.auth.transport.requests import Request
+import httpx2
 from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
 
-from mcp_auth import create_authorized_http_client
+
+def _create_http_client(project_id: str) -> httpx2.AsyncClient:
+    """Creates an ADC-authenticated HTTP client for Google MCP servers."""
+    # For long-running sessions, refresh expired tokens with an httpx2.Auth
+    # subclass (see mcp_auth.py).
+    try:
+        credentials, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        # Fetch the initial OAuth 2.0 access token.
+        credentials.refresh(Request())
+    except google.auth.exceptions.GoogleAuthError as e:
+        print(
+            f"error: couldn't authenticate with ADC for project {project_id!r}: {e}",
+            file=sys.stderr,
+        )
+        raise
+
+    headers = {
+        "Authorization": f"Bearer {credentials.token}",
+        "x-goog-user-project": project_id,
+    }
+    return httpx2.AsyncClient(
+        headers=headers, timeout=httpx2.Timeout(30.0, read=300.0)
+    )
 
 
 async def get_prompt(
@@ -45,18 +72,24 @@ async def get_prompt(
         arguments: The prompt arguments. Prompt argument values are always
             strings.
     """
-    async with create_authorized_http_client(project_id) as http_client:
-        transport = streamable_http_client(server_url, http_client=http_client)
-        # The client negotiates the MCP protocol version with the server.
-        async with Client(transport) as client:
-            try:
+    try:
+        async with _create_http_client(project_id) as http_client:
+            transport = streamable_http_client(server_url, http_client=http_client)
+            # The client negotiates the MCP protocol version with the server.
+            async with Client(transport) as client:
                 result = await client.get_prompt(prompt_name, arguments)
-            except MCPError as e:
-                print(
-                    f"error: prompts/get failed with error {e.code}: {e}",
-                    file=sys.stderr,
-                )
-                raise
+    except* MCPError as group:
+        # Connection, authentication, and protocol errors raise MCPError. The
+        # SDK raises it inside task groups, so it arrives in an ExceptionGroup.
+        error = group
+        while isinstance(error, ExceptionGroup):
+            error = error.exceptions[0]
+        print(
+            f"error: prompts/get for {prompt_name!r} on {server_url} "
+            f"(project {project_id!r}) failed with error {error.code}: {error}",
+            file=sys.stderr,
+        )
+        raise
 
     if result.description:
         print(result.description)

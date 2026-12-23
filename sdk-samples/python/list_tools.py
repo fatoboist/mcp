@@ -17,11 +17,39 @@
 # [START mcp_tools_list]
 import sys
 
+import google.auth
+import google.auth.exceptions
+from google.auth.transport.requests import Request
+import httpx2
 from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import Tool
 
-from mcp_auth import create_authorized_http_client
+
+def _create_http_client(project_id: str) -> httpx2.AsyncClient:
+    """Creates an ADC-authenticated HTTP client for Google MCP servers."""
+    # For long-running sessions, refresh expired tokens with an httpx2.Auth
+    # subclass (see mcp_auth.py).
+    try:
+        credentials, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        # Fetch the initial OAuth 2.0 access token.
+        credentials.refresh(Request())
+    except google.auth.exceptions.GoogleAuthError as e:
+        print(
+            f"error: couldn't authenticate with ADC for project {project_id!r}: {e}",
+            file=sys.stderr,
+        )
+        raise
+
+    headers = {
+        "Authorization": f"Bearer {credentials.token}",
+        "x-goog-user-project": project_id,
+    }
+    return httpx2.AsyncClient(
+        headers=headers, timeout=httpx2.Timeout(30.0, read=300.0)
+    )
 
 
 async def list_tools(server_url: str, project_id: str) -> None:
@@ -33,11 +61,11 @@ async def list_tools(server_url: str, project_id: str) -> None:
         project_id: The Google Cloud project to use for quota and billing.
     """
     tools: list[Tool] = []
-    async with create_authorized_http_client(project_id) as http_client:
-        transport = streamable_http_client(server_url, http_client=http_client)
-        # The client negotiates the MCP protocol version with the server.
-        async with Client(transport) as client:
-            try:
+    try:
+        async with _create_http_client(project_id) as http_client:
+            transport = streamable_http_client(server_url, http_client=http_client)
+            # The client negotiates the MCP protocol version with the server.
+            async with Client(transport) as client:
                 # Follow next_cursor until the server returns every page.
                 cursor = None
                 while True:
@@ -46,12 +74,18 @@ async def list_tools(server_url: str, project_id: str) -> None:
                     cursor = result.next_cursor
                     if not cursor:
                         break
-            except MCPError as e:
-                print(
-                    f"error: tools/list failed with error {e.code}: {e}",
-                    file=sys.stderr,
-                )
-                raise
+    except* MCPError as group:
+        # Connection, authentication, and protocol errors raise MCPError. The
+        # SDK raises it inside task groups, so it arrives in an ExceptionGroup.
+        error = group
+        while isinstance(error, ExceptionGroup):
+            error = error.exceptions[0]
+        print(
+            f"error: tools/list on {server_url} (project {project_id!r}) "
+            f"failed with error {error.code}: {error}",
+            file=sys.stderr,
+        )
+        raise
 
     if not tools:
         print("No tools found.")
