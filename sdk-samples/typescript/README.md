@@ -31,11 +31,10 @@ authorized transport on its own.
 | `tools/list` | [`listTools.ts`](listTools.ts) | `mcp_tools_list` |
 | `tools/call` | [`callTool.ts`](callTool.ts) | `mcp_tools_call` |
 | `prompts/list` | [`listPrompts.ts`](listPrompts.ts) | `mcp_prompts_list` |
-| `prompts/get` | [`getPrompt.ts`](getPrompt.ts) | `mcp_prompts_get` |
 | `resources/list` | [`listResources.ts`](listResources.ts) | `mcp_resources_list` |
-| `resources/read` | [`readResource.ts`](readResource.ts) | `mcp_resources_read` |
-| `resources/templates/list` | [`listResourceTemplates.ts`](listResourceTemplates.ts) | `mcp_resource_templates_list` |
 | Authorized transport (ADC) | [`mcpAuth.ts`](mcpAuth.ts) | `mcp_client_auth` |
+
+For other MCP operations, such as `prompts/get`, `resources/read`, and `resources/templates/list`, see the [MCP TypeScript SDK documentation](https://ts.sdk.modelcontextprotocol.io/v2/) and reuse the same authenticated transport setup.
 
 ## Before you begin
 
@@ -83,14 +82,8 @@ GOOGLE_CLOUD_PROJECT=PROJECT_ID npx tsx --test --test-name-pattern="listTools" s
 ```
 
 To run a different sample, replace `listTools` with the name of the sample
-function, such as `callTool` or `readResource`. For the MCP server and the
+function, such as `callTool` or `listResources`. For the MCP server and the
 arguments that each test uses, see [`samples.test.ts`](samples.test.ts).
-
-> **Note:** The Cloud Run `deploy` prompt returns instructions for a model to
-> deploy a Cloud Run service by using the `deploy_service_from_file_contents`
-> tool. `getPrompt.ts` only prints the prompt messages and doesn't run any
-> tools. If you pass the messages to an agent that can call tools, the agent
-> can create a Cloud Run service in your project.
 
 ## Test the samples
 
