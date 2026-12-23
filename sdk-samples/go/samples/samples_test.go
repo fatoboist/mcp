@@ -16,8 +16,7 @@
 //
 // The tests use Application Default Credentials and the project in the
 // GOOGLE_CLOUD_PROJECT environment variable, and are skipped if it isn't set.
-// They only read data: the prompts test checks the messages that prompts/get
-// returns and never sends them to a model or calls a tool.
+// They only read data.
 
 package samples
 
@@ -25,7 +24,6 @@ import (
 	"bytes"
 	"context"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -33,8 +31,6 @@ import (
 )
 
 const (
-	region = "us-central1"
-
 	// Tools: Cloud Quotas. The list_quota_infos tool is read-only.
 	cloudQuotasMCPURL = "https://cloudquotas.googleapis.com/mcp"
 	toolName          = "list_quota_infos"
@@ -43,10 +39,8 @@ const (
 	// resource.
 	geminiCloudAssistMCPURL = "https://geminicloudassist.googleapis.com/mcp"
 	resourceURI             = "ui://geminicloudassist/canvas.html"
-	resourceMIMEType        = "text/html;profile=mcp-app"
 
-	// Prompts: Cloud Run. The deploy prompt suggests a tool that deploys a
-	// service, but prompts/get only returns a templated message.
+	// Prompts: Cloud Run.
 	cloudRunMCPURL = "https://run.googleapis.com/mcp"
 	promptName     = "deploy"
 )
@@ -142,23 +136,6 @@ func TestListPrompts(t *testing.T) {
 	assertContains(t, "ListPrompts", buf.String(), promptName+"(")
 }
 
-func TestGetPrompt(t *testing.T) {
-	projectID := testProject(t)
-	var buf bytes.Buffer
-	arguments := map[string]string{"project": projectID, "region": region}
-
-	if err := GetPrompt(&buf, cloudRunMCPURL, projectID, promptName, arguments); err != nil {
-		t.Fatalf("GetPrompt: %v", err)
-	}
-	t.Log(buf.String())
-
-	// An empty output means the server didn't render the prompt.
-	expectedText := "Use the deploy_service_from_file_contents tool to deploy the current " +
-		"folder in project " + projectID + " in region " + region
-	assertContains(t, "GetPrompt", buf.String(), "user: ")
-	assertContains(t, "GetPrompt", buf.String(), expectedText)
-}
-
 func TestListResources(t *testing.T) {
 	projectID := testProject(t)
 	var buf bytes.Buffer
@@ -169,36 +146,4 @@ func TestListResources(t *testing.T) {
 	t.Log(buf.String())
 
 	assertContains(t, "ListResources", buf.String(), resourceURI+" (")
-}
-
-func TestListResourceTemplates(t *testing.T) {
-	projectID := testProject(t)
-	var buf bytes.Buffer
-
-	if err := ListResourceTemplates(&buf, geminiCloudAssistMCPURL, projectID); err != nil {
-		t.Fatalf("ListResourceTemplates: %v", err)
-	}
-	t.Log(buf.String())
-
-	// The server might not provide templates, so only check that the sample
-	// wrote either a template or the empty-list message.
-	if strings.TrimSpace(buf.String()) == "" {
-		t.Errorf("ListResourceTemplates wrote no output")
-	}
-}
-
-func TestReadResource(t *testing.T) {
-	projectID := testProject(t)
-	var buf bytes.Buffer
-
-	if err := ReadResource(&buf, geminiCloudAssistMCPURL, projectID, resourceURI); err != nil {
-		t.Fatalf("ReadResource: %v", err)
-	}
-	t.Log(buf.String())
-
-	got := buf.String()
-	want := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(resourceURI+" ("+resourceMIMEType+"): ") + `[1-9]\d* characters$`)
-	if !want.MatchString(got) {
-		t.Errorf("ReadResource output doesn't match %q:\n%s", want, got)
-	}
 }

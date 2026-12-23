@@ -34,15 +34,14 @@ program, copy the code between its region tags into your `package main`.
 | `tools/list` | [`listtools.go`](samples/listtools.go) | `mcp_tools_list` |
 | `tools/call` | [`calltool.go`](samples/calltool.go) | `mcp_tools_call` |
 | `prompts/list` | [`listprompts.go`](samples/listprompts.go) | `mcp_prompts_list` |
-| `prompts/get` | [`getprompt.go`](samples/getprompt.go) | `mcp_prompts_get` |
 | `resources/list` | [`listresources.go`](samples/listresources.go) | `mcp_resources_list` |
-| `resources/read` | [`readresource.go`](samples/readresource.go) | `mcp_resources_read` |
-| `resources/templates/list` | [`listresourcetemplates.go`](samples/listresourcetemplates.go) | `mcp_resource_templates_list` |
 | Create an authorized HTTP client with ADC | [`mcpauth.go`](samples/mcpauth.go) | `mcp_client_auth` |
 
 [`mcpauth.go`](samples/mcpauth.go) is a standalone sample that shows only how
 to create an authorized HTTP client for Google MCP servers. The operation
 samples don't depend on it.
+
+For other MCP operations, such as `prompts/get`, `resources/read`, and `resources/templates/list`, see the [MCP Go SDK documentation](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp) and reuse the same authorized HTTP client setup.
 
 ## Before you begin
 
@@ -77,9 +76,8 @@ GOOGLE_CLOUD_PROJECT=PROJECT_ID go test ./samples -run TestListTools -v
 ```
 
 The `-v` flag shows the sample's output in the test log. Each sample has a test
-with a matching name: `TestListTools`, `TestCallTool`, `TestListPrompts`,
-`TestGetPrompt`, `TestListResources`, `TestListResourceTemplates`, and
-`TestReadResource`. To run the `mcpauth.go` sample, run
+with a matching name: `TestListTools`, `TestCallTool`, `TestListPrompts`, and
+`TestListResources`. To run the `mcpauth.go` sample, run
 `TestNewAuthorizedHTTPClient`.
 
 To use a sample in your own program, copy the sample function and its imports
@@ -105,12 +103,6 @@ directory, add the dependencies and run the program:
 go mod tidy
 go run .
 ```
-
-> **Note:** The Cloud Run `deploy` prompt returns instructions for a model to
-> deploy a Cloud Run service by using the `deploy_service_from_file_contents`
-> tool. `getprompt.go` only writes the prompt messages and doesn't run any
-> tools. If you pass the messages to an agent that can call tools, the agent
-> can create a Cloud Run service in your project.
 
 ## Test the samples
 
