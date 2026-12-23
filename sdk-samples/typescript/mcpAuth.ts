@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Shared authentication helper for the Google MCP server SDK samples.
+// Shows how to create an authorized transport for Google MCP servers.
+//
+// This standalone sample shows the authentication setup on its own. Each
+// operation sample, such as listTools.ts, includes the same setup so that you
+// can copy it without this file.
 
 // [START mcp_client_auth]
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -21,7 +25,8 @@ import { GoogleAuth } from 'google-auth-library';
 const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
 /**
- * Creates a Streamable HTTP transport that authenticates to Google MCP servers.
+ * Creates a Streamable HTTP transport that authenticates to a Google MCP
+ * server.
  *
  * The transport uses Application Default Credentials (ADC). Set up ADC with
  * `gcloud auth application-default login` or by attaching a service account.

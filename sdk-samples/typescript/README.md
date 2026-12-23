@@ -3,13 +3,13 @@
 These samples show how to use the official
 [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) to
 call [Google remote MCP servers](https://docs.cloud.google.com/mcp/overview).
-Each sample runs one MCP operation and shows what's specific to Google MCP
-servers:
+Each operation sample runs one MCP operation and shows what's specific to
+Google MCP servers:
 
 -   **Authentication:** an OAuth 2.0 access token from
     [Application Default Credentials (ADC)](https://docs.cloud.google.com/docs/authentication/application-default-credentials)
     and the `x-goog-user-project` quota project header, attached to the SDK's
-    Streamable HTTP transport in [`mcpAuth.ts`](mcpAuth.ts).
+    Streamable HTTP transport.
 -   **Endpoints:** the Google MCP server URL, passed in as `serverUrl`, for
     example `https://cloudquotas.googleapis.com/mcp`.
 -   **Error handling:** JSON-RPC errors throw `ProtocolError`, transport and
@@ -18,6 +18,11 @@ servers:
 
 The samples use the SDK's automatic protocol version negotiation, so they work
 with servers that support MCP version `2026-07-28` and with earlier servers.
+
+Each operation sample is self-contained and includes its own ADC setup, so you
+can copy a sample into your own code without the other files.
+[`mcpAuth.ts`](mcpAuth.ts) is a standalone sample that shows how to create the
+authorized transport on its own.
 
 ## Samples
 
@@ -30,7 +35,7 @@ with servers that support MCP version `2026-07-28` and with earlier servers.
 | `resources/list` | [`listResources.ts`](listResources.ts) | `mcp_resources_list` |
 | `resources/read` | [`readResource.ts`](readResource.ts) | `mcp_resources_read` |
 | `resources/templates/list` | [`listResourceTemplates.ts`](listResourceTemplates.ts) | `mcp_resource_templates_list` |
-| Shared ADC authentication helper | [`mcpAuth.ts`](mcpAuth.ts) | `mcp_client_auth` |
+| Authorized transport (ADC) | [`mcpAuth.ts`](mcpAuth.ts) | `mcp_client_auth` |
 
 ## Before you begin
 

@@ -15,10 +15,14 @@
 // Lists the resources on a Google MCP server (resources/list).
 
 // [START mcp_resources_list]
-import { Client, ProtocolError, SdkError } from '@modelcontextprotocol/client';
+import {
+  Client,
+  ProtocolError,
+  SdkError,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import type { Resource } from '@modelcontextprotocol/client';
-
-import { createAuthorizedTransport } from './mcpAuth.ts';
+import { GoogleAuth } from 'google-auth-library';
 
 /**
  * Lists all resources on a Google MCP server and prints each resource's URI,
@@ -36,18 +40,28 @@ export async function listResources(serverUrl: string, projectId: string): Promi
   );
   let resources: Resource[];
   try {
+    // Authenticate with Application Default Credentials (ADC) and send the
+    // quota project in the x-goog-user-project header. The transport fetches
+    // an access token before each request, and the token is refreshed when
+    // it expires.
+    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
+      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
+      requestInit: { headers: { 'x-goog-user-project': projectId } },
+    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(await createAuthorizedTransport(serverUrl, projectId));
+    await client.connect(transport);
     // Without a cursor, the SDK follows nextCursor and returns every page.
     ({ resources } = await client.listResources());
   } catch (error) {
+    const request = `resources/list on ${serverUrl} (project '${projectId}')`;
     // JSON-RPC errors throw ProtocolError. Transport and authentication
     // errors throw SdkError.
     if (error instanceof ProtocolError || error instanceof SdkError) {
-      console.error(`error: resources/list failed with error ${error.code}: ${error.message}`);
+      console.error(`error: ${request} failed with error ${error.code}: ${error.message}`);
     } else {
-      console.error(`error: resources/list failed: ${error}`);
+      console.error(`error: ${request} failed: ${error}`);
     }
     throw error;
   } finally {

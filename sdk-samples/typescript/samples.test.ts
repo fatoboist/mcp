@@ -26,12 +26,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 
+import { Client } from '@modelcontextprotocol/client';
+
 import { callTool } from './callTool.ts';
 import { getPrompt } from './getPrompt.ts';
 import { listPrompts } from './listPrompts.ts';
 import { listResourceTemplates } from './listResourceTemplates.ts';
 import { listResources } from './listResources.ts';
 import { listTools } from './listTools.ts';
+import { createAuthorizedTransport } from './mcpAuth.ts';
 import { readResource } from './readResource.ts';
 
 const PROJECT_ID = process.env.GOOGLE_CLOUD_PROJECT;
@@ -61,6 +64,22 @@ function captureOutput(t: TestContext, method: 'log' | 'error' = 'log'): () => s
   const mock = t.mock.method(console, method);
   return () => mock.mock.calls.map((call) => call.arguments.join(' '));
 }
+
+test('createAuthorizedTransport', async () => {
+  // The mcpAuth.ts sample doesn't print anything, so connect a client with its
+  // transport and check the tools that the server returns.
+  const client = new Client(
+    { name: 'google-mcp-sdk-samples', version: '1.0.0' },
+    { versionNegotiation: { mode: 'auto' } },
+  );
+  try {
+    await client.connect(await createAuthorizedTransport(CLOUD_QUOTAS_MCP_URL, PROJECT_ID));
+    const { tools } = await client.listTools();
+    assert.ok(tools.some((tool) => tool.name === TOOL_NAME));
+  } finally {
+    await client.close();
+  }
+});
 
 test('listTools', async (t) => {
   const output = captureOutput(t);

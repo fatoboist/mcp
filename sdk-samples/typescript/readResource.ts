@@ -15,10 +15,14 @@
 // Reads a resource from a Google MCP server (resources/read).
 
 // [START mcp_resources_read]
-import { Client, ProtocolError, SdkError } from '@modelcontextprotocol/client';
+import {
+  Client,
+  ProtocolError,
+  SdkError,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import type { ReadResourceResult } from '@modelcontextprotocol/client';
-
-import { createAuthorizedTransport } from './mcpAuth.ts';
+import { GoogleAuth } from 'google-auth-library';
 
 /**
  * Reads a resource by URI from a Google MCP server and prints the URI, MIME
@@ -43,17 +47,27 @@ export async function readResource(
   );
   let result: ReadResourceResult;
   try {
+    // Authenticate with Application Default Credentials (ADC) and send the
+    // quota project in the x-goog-user-project header. The transport fetches
+    // an access token before each request, and the token is refreshed when
+    // it expires.
+    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
+      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
+      requestInit: { headers: { 'x-goog-user-project': projectId } },
+    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(await createAuthorizedTransport(serverUrl, projectId));
+    await client.connect(transport);
     result = await client.readResource({ uri });
   } catch (error) {
+    const request = `resources/read for '${uri}' on ${serverUrl} (project '${projectId}')`;
     // JSON-RPC errors throw ProtocolError. Transport and authentication
     // errors throw SdkError.
     if (error instanceof ProtocolError || error instanceof SdkError) {
-      console.error(`error: resources/read failed with error ${error.code}: ${error.message}`);
+      console.error(`error: ${request} failed with error ${error.code}: ${error.message}`);
     } else {
-      console.error(`error: resources/read failed: ${error}`);
+      console.error(`error: ${request} failed: ${error}`);
     }
     throw error;
   } finally {

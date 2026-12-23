@@ -15,10 +15,14 @@
 // Calls a tool on a Google MCP server (tools/call).
 
 // [START mcp_tools_call]
-import { Client, ProtocolError, SdkError } from '@modelcontextprotocol/client';
+import {
+  Client,
+  ProtocolError,
+  SdkError,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import type { CallToolResult } from '@modelcontextprotocol/client';
-
-import { createAuthorizedTransport } from './mcpAuth.ts';
+import { GoogleAuth } from 'google-auth-library';
 
 /**
  * Calls a tool on a Google MCP server and prints the tool's result.
@@ -42,17 +46,27 @@ export async function callTool(
   );
   let result: CallToolResult;
   try {
+    // Authenticate with Application Default Credentials (ADC) and send the
+    // quota project in the x-goog-user-project header. The transport fetches
+    // an access token before each request, and the token is refreshed when
+    // it expires.
+    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
+      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
+      requestInit: { headers: { 'x-goog-user-project': projectId } },
+    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(await createAuthorizedTransport(serverUrl, projectId));
+    await client.connect(transport);
     result = await client.callTool({ name: toolName, arguments: args });
   } catch (error) {
+    const request = `tools/call for '${toolName}' on ${serverUrl} (project '${projectId}')`;
     // JSON-RPC errors throw ProtocolError. Transport and authentication
     // errors throw SdkError.
     if (error instanceof ProtocolError || error instanceof SdkError) {
-      console.error(`error: tools/call failed with error ${error.code}: ${error.message}`);
+      console.error(`error: ${request} failed with error ${error.code}: ${error.message}`);
     } else {
-      console.error(`error: tools/call failed: ${error}`);
+      console.error(`error: ${request} failed: ${error}`);
     }
     throw error;
   } finally {
@@ -63,7 +77,7 @@ export async function callTool(
   // Print the tool's error content to stderr.
   const print = result.isError ? console.error : console.log;
   if (result.isError) {
-    console.error(`error: The ${toolName} tool returned an error:`);
+    console.error(`error: tool '${toolName}' returned an error:`);
   }
 
   // Unstructured content, such as text, for the model. Other content types,

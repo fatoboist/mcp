@@ -15,10 +15,14 @@
 // Lists the prompts on a Google MCP server (prompts/list).
 
 // [START mcp_prompts_list]
-import { Client, ProtocolError, SdkError } from '@modelcontextprotocol/client';
+import {
+  Client,
+  ProtocolError,
+  SdkError,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import type { Prompt } from '@modelcontextprotocol/client';
-
-import { createAuthorizedTransport } from './mcpAuth.ts';
+import { GoogleAuth } from 'google-auth-library';
 
 /**
  * Lists all prompts on a Google MCP server and prints each prompt's name,
@@ -36,18 +40,28 @@ export async function listPrompts(serverUrl: string, projectId: string): Promise
   );
   let prompts: Prompt[];
   try {
+    // Authenticate with Application Default Credentials (ADC) and send the
+    // quota project in the x-goog-user-project header. The transport fetches
+    // an access token before each request, and the token is refreshed when
+    // it expires.
+    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
+      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
+      requestInit: { headers: { 'x-goog-user-project': projectId } },
+    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(await createAuthorizedTransport(serverUrl, projectId));
+    await client.connect(transport);
     // Without a cursor, the SDK follows nextCursor and returns every page.
     ({ prompts } = await client.listPrompts());
   } catch (error) {
+    const request = `prompts/list on ${serverUrl} (project '${projectId}')`;
     // JSON-RPC errors throw ProtocolError. Transport and authentication
     // errors throw SdkError.
     if (error instanceof ProtocolError || error instanceof SdkError) {
-      console.error(`error: prompts/list failed with error ${error.code}: ${error.message}`);
+      console.error(`error: ${request} failed with error ${error.code}: ${error.message}`);
     } else {
-      console.error(`error: prompts/list failed: ${error}`);
+      console.error(`error: ${request} failed: ${error}`);
     }
     throw error;
   } finally {
