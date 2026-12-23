@@ -73,7 +73,7 @@ test('createAuthorizedTransport', async () => {
     { versionNegotiation: { mode: 'auto' } },
   );
   try {
-    await client.connect(await createAuthorizedTransport(CLOUD_QUOTAS_MCP_URL, PROJECT_ID));
+    await client.connect(createAuthorizedTransport(CLOUD_QUOTAS_MCP_URL, PROJECT_ID));
     const { tools } = await client.listTools();
     assert.ok(tools.some((tool) => tool.name === TOOL_NAME));
   } finally {

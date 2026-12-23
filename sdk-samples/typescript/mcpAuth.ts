@@ -14,9 +14,9 @@
 
 // Shows how to create an authorized transport for Google MCP servers.
 //
-// This standalone sample shows the authentication setup on its own. Each
-// operation sample, such as listTools.ts, includes the same setup so that you
-// can copy it without this file.
+// Shows the authentication setup on its own. Each operation sample, such as
+// listTools.ts, includes the same setup so that you can copy it without this
+// file.
 
 // [START mcp_client_auth]
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -36,10 +36,10 @@ const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
  * @param projectId The Google Cloud project to use for quota and billing.
  * @returns A transport to pass to `Client.connect()`.
  */
-export async function createAuthorizedTransport(
+function createAuthorizedTransport(
   serverUrl: string,
   projectId: string,
-): Promise<StreamableHTTPClientTransport> {
+): StreamableHTTPClientTransport {
   const auth = new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] });
 
   // Google MCP servers require an OAuth 2.0 access token and a quota project
@@ -56,3 +56,5 @@ export async function createAuthorizedTransport(
   });
 }
 // [END mcp_client_auth]
+
+export { createAuthorizedTransport };

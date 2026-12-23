@@ -25,6 +25,29 @@ import type { CallToolResult } from '@modelcontextprotocol/client';
 import { GoogleAuth } from 'google-auth-library';
 
 /**
+ * Creates a Streamable HTTP transport that authenticates to Google MCP servers
+ * with Application Default Credentials (ADC). The transport gets an access
+ * token before each request, refreshes it when it expires, and sends the quota
+ * project in the x-goog-user-project header.
+ */
+function createTransport(
+  serverUrl: string,
+  projectId: string,
+): StreamableHTTPClientTransport {
+  const auth = new GoogleAuth({
+    scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+  });
+  return new StreamableHTTPClientTransport(new URL(serverUrl), {
+    authProvider: {
+      token: async () => (await auth.getAccessToken()) ?? undefined,
+    },
+    requestInit: {
+      headers: { 'x-goog-user-project': projectId },
+    },
+  });
+}
+
+/**
  * Calls a tool on a Google MCP server and prints the tool's result.
  *
  * @param serverUrl The MCP server endpoint, for example
@@ -33,7 +56,7 @@ import { GoogleAuth } from 'google-auth-library';
  * @param toolName The tool to call, for example "list_quota_infos".
  * @param args The tool's input arguments, as defined by its inputSchema.
  */
-export async function callTool(
+async function callTool(
   serverUrl: string,
   projectId: string,
   toolName: string,
@@ -46,18 +69,9 @@ export async function callTool(
   );
   let result: CallToolResult;
   try {
-    // Authenticate with Application Default Credentials (ADC) and send the
-    // quota project in the x-goog-user-project header. The transport fetches
-    // an access token before each request, and the token is refreshed when
-    // it expires.
-    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
-    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
-      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
-      requestInit: { headers: { 'x-goog-user-project': projectId } },
-    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(transport);
+    await client.connect(createTransport(serverUrl, projectId));
     result = await client.callTool({ name: toolName, arguments: args });
   } catch (error) {
     const request = `tools/call for '${toolName}' on ${serverUrl} (project '${projectId}')`;
@@ -101,3 +115,5 @@ export async function callTool(
   }
 }
 // [END mcp_tools_call]
+
+export { callTool };

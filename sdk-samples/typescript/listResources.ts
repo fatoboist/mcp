@@ -25,6 +25,29 @@ import type { Resource } from '@modelcontextprotocol/client';
 import { GoogleAuth } from 'google-auth-library';
 
 /**
+ * Creates a Streamable HTTP transport that authenticates to Google MCP servers
+ * with Application Default Credentials (ADC). The transport gets an access
+ * token before each request, refreshes it when it expires, and sends the quota
+ * project in the x-goog-user-project header.
+ */
+function createTransport(
+  serverUrl: string,
+  projectId: string,
+): StreamableHTTPClientTransport {
+  const auth = new GoogleAuth({
+    scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+  });
+  return new StreamableHTTPClientTransport(new URL(serverUrl), {
+    authProvider: {
+      token: async () => (await auth.getAccessToken()) ?? undefined,
+    },
+    requestInit: {
+      headers: { 'x-goog-user-project': projectId },
+    },
+  });
+}
+
+/**
  * Lists all resources on a Google MCP server and prints each resource's URI,
  * MIME type, and name.
  *
@@ -32,7 +55,7 @@ import { GoogleAuth } from 'google-auth-library';
  *     "https://geminicloudassist.googleapis.com/mcp".
  * @param projectId The Google Cloud project to use for quota and billing.
  */
-export async function listResources(serverUrl: string, projectId: string): Promise<void> {
+async function listResources(serverUrl: string, projectId: string): Promise<void> {
   // The client negotiates the MCP protocol version with the server.
   const client = new Client(
     { name: 'google-mcp-sdk-samples', version: '1.0.0' },
@@ -40,18 +63,9 @@ export async function listResources(serverUrl: string, projectId: string): Promi
   );
   let resources: Resource[];
   try {
-    // Authenticate with Application Default Credentials (ADC) and send the
-    // quota project in the x-goog-user-project header. The transport fetches
-    // an access token before each request, and the token is refreshed when
-    // it expires.
-    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
-    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
-      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
-      requestInit: { headers: { 'x-goog-user-project': projectId } },
-    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(transport);
+    await client.connect(createTransport(serverUrl, projectId));
     // Without a cursor, the SDK follows nextCursor and returns every page.
     ({ resources } = await client.listResources());
   } catch (error) {
@@ -78,3 +92,5 @@ export async function listResources(serverUrl: string, projectId: string): Promi
   }
 }
 // [END mcp_resources_list]
+
+export { listResources };

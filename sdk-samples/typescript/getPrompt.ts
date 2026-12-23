@@ -14,9 +14,8 @@
 
 // Gets a prompt from a Google MCP server (prompts/get).
 //
-// This sample only prints the prompt messages that the server returns. It
-// doesn't send them to a model, so it doesn't run any tools that the prompt
-// mentions.
+// Prints the prompt messages that the server returns without sending them to a
+// model or running any tools that the prompt mentions.
 
 // [START mcp_prompts_get]
 import {
@@ -29,6 +28,29 @@ import type { GetPromptResult } from '@modelcontextprotocol/client';
 import { GoogleAuth } from 'google-auth-library';
 
 /**
+ * Creates a Streamable HTTP transport that authenticates to Google MCP servers
+ * with Application Default Credentials (ADC). The transport gets an access
+ * token before each request, refreshes it when it expires, and sends the quota
+ * project in the x-goog-user-project header.
+ */
+function createTransport(
+  serverUrl: string,
+  projectId: string,
+): StreamableHTTPClientTransport {
+  const auth = new GoogleAuth({
+    scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+  });
+  return new StreamableHTTPClientTransport(new URL(serverUrl), {
+    authProvider: {
+      token: async () => (await auth.getAccessToken()) ?? undefined,
+    },
+    requestInit: {
+      headers: { 'x-goog-user-project': projectId },
+    },
+  });
+}
+
+/**
  * Gets a rendered prompt from a Google MCP server and prints the prompt's
  * description and messages.
  *
@@ -38,7 +60,7 @@ import { GoogleAuth } from 'google-auth-library';
  * @param promptName The prompt to get, for example "deploy".
  * @param args The prompt arguments. Prompt argument values are always strings.
  */
-export async function getPrompt(
+async function getPrompt(
   serverUrl: string,
   projectId: string,
   promptName: string,
@@ -51,18 +73,9 @@ export async function getPrompt(
   );
   let result: GetPromptResult;
   try {
-    // Authenticate with Application Default Credentials (ADC) and send the
-    // quota project in the x-goog-user-project header. The transport fetches
-    // an access token before each request, and the token is refreshed when
-    // it expires.
-    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
-    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
-      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
-      requestInit: { headers: { 'x-goog-user-project': projectId } },
-    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(transport);
+    await client.connect(createTransport(serverUrl, projectId));
     result = await client.getPrompt({ name: promptName, arguments: args });
   } catch (error) {
     const request = `prompts/get for '${promptName}' on ${serverUrl} (project '${projectId}')`;
@@ -96,3 +109,5 @@ export async function getPrompt(
   }
 }
 // [END mcp_prompts_get]
+
+export { getPrompt };

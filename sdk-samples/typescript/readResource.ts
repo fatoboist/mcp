@@ -25,6 +25,29 @@ import type { ReadResourceResult } from '@modelcontextprotocol/client';
 import { GoogleAuth } from 'google-auth-library';
 
 /**
+ * Creates a Streamable HTTP transport that authenticates to Google MCP servers
+ * with Application Default Credentials (ADC). The transport gets an access
+ * token before each request, refreshes it when it expires, and sends the quota
+ * project in the x-goog-user-project header.
+ */
+function createTransport(
+  serverUrl: string,
+  projectId: string,
+): StreamableHTTPClientTransport {
+  const auth = new GoogleAuth({
+    scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+  });
+  return new StreamableHTTPClientTransport(new URL(serverUrl), {
+    authProvider: {
+      token: async () => (await auth.getAccessToken()) ?? undefined,
+    },
+    requestInit: {
+      headers: { 'x-goog-user-project': projectId },
+    },
+  });
+}
+
+/**
  * Reads a resource by URI from a Google MCP server and prints the URI, MIME
  * type, and size of each item in the resource's contents.
  *
@@ -35,7 +58,7 @@ import { GoogleAuth } from 'google-auth-library';
  *     a template from resources/templates/list, for example
  *     "ui://geminicloudassist/canvas.html".
  */
-export async function readResource(
+async function readResource(
   serverUrl: string,
   projectId: string,
   uri: string,
@@ -47,18 +70,9 @@ export async function readResource(
   );
   let result: ReadResourceResult;
   try {
-    // Authenticate with Application Default Credentials (ADC) and send the
-    // quota project in the x-goog-user-project header. The transport fetches
-    // an access token before each request, and the token is refreshed when
-    // it expires.
-    const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
-    const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
-      authProvider: { token: async () => (await auth.getAccessToken()) ?? undefined },
-      requestInit: { headers: { 'x-goog-user-project': projectId } },
-    });
     // Connecting sends the first request, so missing or invalid credentials
     // throw here.
-    await client.connect(transport);
+    await client.connect(createTransport(serverUrl, projectId));
     result = await client.readResource({ uri });
   } catch (error) {
     const request = `resources/read for '${uri}' on ${serverUrl} (project '${projectId}')`;
@@ -90,3 +104,5 @@ export async function readResource(
   }
 }
 // [END mcp_resources_read]
+
+export { readResource };
