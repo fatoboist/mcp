@@ -23,10 +23,13 @@ package samples
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -64,6 +67,36 @@ func assertContains(t *testing.T, name, got, want string) {
 	t.Helper()
 	if !strings.Contains(got, want) {
 		t.Errorf("%s output does not contain %q:\n%s", name, want, got)
+	}
+}
+
+func TestNewAuthorizedHTTPClient(t *testing.T) {
+	projectID := testProject(t)
+	ctx := context.Background()
+
+	httpClient, err := NewAuthorizedHTTPClient(projectID)
+	if err != nil {
+		t.Fatalf("NewAuthorizedHTTPClient: %v", err)
+	}
+	transport := &mcp.StreamableClientTransport{Endpoint: cloudQuotasMCPURL, HTTPClient: httpClient}
+	client := mcp.NewClient(&mcp.Implementation{Name: "google-mcp-samples-test", Version: "1.0.0"}, nil)
+	session, err := client.Connect(ctx, transport, nil)
+	if err != nil {
+		t.Fatalf("connect to %s: %v", cloudQuotasMCPURL, err)
+	}
+	defer session.Close()
+
+	found := false
+	for tool, err := range session.Tools(ctx, nil) {
+		if err != nil {
+			t.Fatalf("tools/list: %v", err)
+		}
+		if tool.Name == toolName {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("tools/list on %s doesn't include %q", cloudQuotasMCPURL, toolName)
 	}
 }
 

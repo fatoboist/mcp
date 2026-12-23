@@ -17,55 +17,36 @@ package samples
 
 // [START mcp_client_auth]
 import (
-	"context"
 	"fmt"
 	"net/http"
 
-	"golang.org/x/oauth2"
-	"golang.org/x/oauth2/google"
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 )
 
-const cloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform"
-
-// NewAuthorizedHTTPClient creates an HTTP client that authenticates to Google
-// MCP servers.
+// NewAuthorizedHTTPClient creates an HTTP client that authenticates requests
+// to Google MCP servers. Pass the client to the MCP Streamable HTTP transport,
+// for example:
 //
-// The client uses Application Default Credentials (ADC). Set up ADC with
+//	transport := &mcp.StreamableClientTransport{Endpoint: serverURL, HTTPClient: httpClient}
+//
+// The client gets OAuth 2.0 access tokens from Application Default Credentials
+// (ADC) and refreshes them when they expire. Set up ADC with
 // `gcloud auth application-default login` or by attaching a service account.
 //
-// projectID is the Google Cloud project to use for quota and billing. Pass the
-// returned client to the MCP Streamable HTTP transport.
-func NewAuthorizedHTTPClient(ctx context.Context, projectID string) (*http.Client, error) {
-	tokenSource, err := google.DefaultTokenSource(ctx, cloudPlatformScope)
-	if err != nil {
-		return nil, fmt.Errorf("find default credentials: %w", err)
-	}
-
-	// Google MCP servers require an OAuth 2.0 access token and a quota project.
-	// The transport adds these headers to every request that the MCP SDK sends,
-	// and refreshes the access token when it expires.
-	return &http.Client{
-		Transport: &oauth2.Transport{
-			Source: tokenSource,
-			Base: &quotaProjectTransport{
-				projectID: projectID,
-				base:      http.DefaultTransport,
-			},
+// projectID is the Google Cloud project to use for quota and billing. The
+// client sends it in the X-Goog-User-Project header of every request.
+func NewAuthorizedHTTPClient(projectID string) (*http.Client, error) {
+	httpClient, err := httptransport.NewClient(&httptransport.Options{
+		Headers: http.Header{"X-Goog-User-Project": {projectID}},
+		DetectOpts: &credentials.DetectOptions{
+			Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"},
 		},
-	}, nil
-}
-
-// quotaProjectTransport adds the x-goog-user-project header to each request.
-type quotaProjectTransport struct {
-	projectID string
-	base      http.RoundTripper
-}
-
-func (t *quotaProjectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// A RoundTripper must not modify the original request.
-	req = req.Clone(req.Context())
-	req.Header.Set("x-goog-user-project", t.projectID)
-	return t.base.RoundTrip(req)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create authorized client: %w", err)
+	}
+	return httpClient, nil
 }
 
 // [END mcp_client_auth]

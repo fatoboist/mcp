@@ -19,7 +19,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -34,7 +37,12 @@ import (
 func ListResourceTemplates(w io.Writer, serverURL, projectID string) error {
 	ctx := context.Background()
 
-	httpClient, err := NewAuthorizedHTTPClient(ctx, projectID)
+	httpClient, err := httptransport.NewClient(&httptransport.Options{
+		Headers: http.Header{"X-Goog-User-Project": {projectID}},
+		DetectOpts: &credentials.DetectOptions{
+			Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"},
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("create authorized client: %w", err)
 	}
@@ -47,29 +55,21 @@ func ListResourceTemplates(w io.Writer, serverURL, projectID string) error {
 	}
 	defer session.Close()
 
-	// Follow NextCursor until the server returns every page. Transport,
-	// authentication, and protocol errors return an error. JSON-RPC errors
-	// are a *jsonrpc.Error with a Code.
+	// session.ResourceTemplates follows NextCursor until the server returns every page.
+	// Transport, authentication, and protocol errors return an error. JSON-RPC
+	// errors are a *jsonrpc.Error with a Code.
 	count := 0
-	params := &mcp.ListResourceTemplatesParams{}
-	for {
-		result, err := session.ListResourceTemplates(ctx, params)
+	for template, err := range session.ResourceTemplates(ctx, nil) {
 		if err != nil {
 			return fmt.Errorf("resources/templates/list: %w", err)
 		}
-		for _, template := range result.ResourceTemplates {
-			// The MIME type is optional.
-			if template.MIMEType != "" {
-				fmt.Fprintf(w, "%s (%s): %s\n", template.URITemplate, template.MIMEType, template.Name)
-			} else {
-				fmt.Fprintf(w, "%s: %s\n", template.URITemplate, template.Name)
-			}
-			count++
+		// The MIME type is optional.
+		if template.MIMEType != "" {
+			fmt.Fprintf(w, "%s (%s): %s\n", template.URITemplate, template.MIMEType, template.Name)
+		} else {
+			fmt.Fprintf(w, "%s: %s\n", template.URITemplate, template.Name)
 		}
-		if result.NextCursor == "" {
-			break
-		}
-		params.Cursor = result.NextCursor
+		count++
 	}
 
 	if count == 0 {

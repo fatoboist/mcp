@@ -19,8 +19,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -33,7 +36,12 @@ import (
 func ListPrompts(w io.Writer, serverURL, projectID string) error {
 	ctx := context.Background()
 
-	httpClient, err := NewAuthorizedHTTPClient(ctx, projectID)
+	httpClient, err := httptransport.NewClient(&httptransport.Options{
+		Headers: http.Header{"X-Goog-User-Project": {projectID}},
+		DetectOpts: &credentials.DetectOptions{
+			Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"},
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("create authorized client: %w", err)
 	}
@@ -46,34 +54,26 @@ func ListPrompts(w io.Writer, serverURL, projectID string) error {
 	}
 	defer session.Close()
 
-	// Follow NextCursor until the server returns every page. Transport,
-	// authentication, and protocol errors return an error. JSON-RPC errors
-	// are a *jsonrpc.Error with a Code.
+	// session.Prompts follows NextCursor until the server returns every page.
+	// Transport, authentication, and protocol errors return an error. JSON-RPC
+	// errors are a *jsonrpc.Error with a Code.
 	count := 0
-	params := &mcp.ListPromptsParams{}
-	for {
-		result, err := session.ListPrompts(ctx, params)
+	for prompt, err := range session.Prompts(ctx, nil) {
 		if err != nil {
 			return fmt.Errorf("prompts/list: %w", err)
 		}
-		for _, prompt := range result.Prompts {
-			var argumentNames []string
-			for _, argument := range prompt.Arguments {
-				argumentNames = append(argumentNames, argument.Name)
-			}
-			signature := fmt.Sprintf("%s(%s)", prompt.Name, strings.Join(argumentNames, ", "))
-			// The description is optional.
-			if prompt.Description != "" {
-				fmt.Fprintf(w, "%s: %s\n", signature, prompt.Description)
-			} else {
-				fmt.Fprintln(w, signature)
-			}
-			count++
+		var argumentNames []string
+		for _, argument := range prompt.Arguments {
+			argumentNames = append(argumentNames, argument.Name)
 		}
-		if result.NextCursor == "" {
-			break
+		signature := fmt.Sprintf("%s(%s)", prompt.Name, strings.Join(argumentNames, ", "))
+		// The description is optional.
+		if prompt.Description != "" {
+			fmt.Fprintf(w, "%s: %s\n", signature, prompt.Description)
+		} else {
+			fmt.Fprintln(w, signature)
 		}
-		params.Cursor = result.NextCursor
+		count++
 	}
 
 	if count == 0 {

@@ -7,8 +7,10 @@ sample runs one MCP operation and shows what's specific to Google MCP servers:
 
 -   **Authentication:** an OAuth 2.0 access token from
     [Application Default Credentials (ADC)](https://docs.cloud.google.com/docs/authentication/application-default-credentials)
-    and the `x-goog-user-project` quota project header, attached to the SDK's
-    HTTP client in [`mcpauth.go`](samples/mcpauth.go).
+    and the `X-Goog-User-Project` quota project header. Each sample creates
+    its own authorized HTTP client with
+    [`httptransport.NewClient`](https://pkg.go.dev/cloud.google.com/go/auth/httptransport#NewClient)
+    and passes it to the SDK's Streamable HTTP transport.
 -   **Endpoints:** the Google MCP server URL, passed in as `serverURL`, for
     example `https://cloudquotas.googleapis.com/mcp`.
 -   **Error handling:** transport, authentication, and protocol errors are
@@ -22,9 +24,10 @@ with servers that support MCP version `2026-07-28` and with earlier servers.
 
 ## Samples
 
-Each sample is a function in the [`samples`](samples) package. Each function
-writes its results to an `io.Writer` and returns an `error` that describes what
-failed.
+Each sample is a self-contained function in the [`samples`](samples) package.
+Each function includes its own ADC setup, writes its results to an `io.Writer`,
+and returns an `error` that describes what failed. To use a sample in your own
+program, copy the code between its region tags into your `package main`.
 
 | Operation | Sample | Region tag |
 | --- | --- | --- |
@@ -35,7 +38,11 @@ failed.
 | `resources/list` | [`listresources.go`](samples/listresources.go) | `mcp_resources_list` |
 | `resources/read` | [`readresource.go`](samples/readresource.go) | `mcp_resources_read` |
 | `resources/templates/list` | [`listresourcetemplates.go`](samples/listresourcetemplates.go) | `mcp_resource_templates_list` |
-| Shared ADC authentication helper | [`mcpauth.go`](samples/mcpauth.go) | `mcp_client_auth` |
+| Create an authorized HTTP client with ADC | [`mcpauth.go`](samples/mcpauth.go) | `mcp_client_auth` |
+
+[`mcpauth.go`](samples/mcpauth.go) is a standalone sample that shows only how
+to create an authorized HTTP client for Google MCP servers. The operation
+samples don't depend on it.
 
 ## Before you begin
 
@@ -62,31 +69,6 @@ failed.
 
 ## Run the samples
 
-Each sample is a function that you call from your own code. Pass an
-`io.Writer`, such as `os.Stdout`, the MCP server URL, your Google Cloud project
-ID, and any operation-specific arguments. For example, to list the tools on the
-Cloud Quotas MCP server:
-
-```go
-package main
-
-import (
-	"log"
-	"os"
-
-	"github.com/google/mcp/sdk-samples/go/samples"
-)
-
-func main() {
-	err := samples.ListTools(os.Stdout, "https://cloudquotas.googleapis.com/mcp", "PROJECT_ID")
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-Replace `PROJECT_ID` with your Google Cloud project ID.
-
 The quickest way to run a sample is to run its test. For example, to run the
 `ListTools` sample against the Cloud Quotas MCP server:
 
@@ -97,7 +79,32 @@ GOOGLE_CLOUD_PROJECT=PROJECT_ID go test ./samples -run TestListTools -v
 The `-v` flag shows the sample's output in the test log. Each sample has a test
 with a matching name: `TestListTools`, `TestCallTool`, `TestListPrompts`,
 `TestGetPrompt`, `TestListResources`, `TestListResourceTemplates`, and
-`TestReadResource`.
+`TestReadResource`. To run the `mcpauth.go` sample, run
+`TestNewAuthorizedHTTPClient`.
+
+To use a sample in your own program, copy the sample function and its imports
+into your `package main`, and then call the function. Pass an `io.Writer`, such
+as `os.Stdout`, the MCP server URL, your Google Cloud project ID, and any
+operation-specific arguments. For example, after you copy `ListTools` from
+[`listtools.go`](samples/listtools.go), add `"log"` and `"os"` to your imports
+and call `ListTools` from `main`:
+
+```go
+func main() {
+	err := ListTools(os.Stdout, "https://cloudquotas.googleapis.com/mcp", "PROJECT_ID")
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+Replace `PROJECT_ID` with your Google Cloud project ID. Then, in your module
+directory, add the dependencies and run the program:
+
+```sh
+go mod tidy
+go run .
+```
 
 > **Note:** The Cloud Run `deploy` prompt returns instructions for a model to
 > deploy a Cloud Run service by using the `deploy_service_from_file_contents`

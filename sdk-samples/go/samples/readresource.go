@@ -19,13 +19,16 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"unicode/utf8"
 
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // ReadResource reads a resource by URI from a Google MCP server
-// (resources/read) and writes the URI, MIME type, and text of each content
+// (resources/read) and writes the URI, MIME type, and size of each content
 // item to w.
 //
 // serverURL is the MCP server endpoint, for example
@@ -36,7 +39,12 @@ import (
 func ReadResource(w io.Writer, serverURL, projectID, uri string) error {
 	ctx := context.Background()
 
-	httpClient, err := NewAuthorizedHTTPClient(ctx, projectID)
+	httpClient, err := httptransport.NewClient(&httptransport.Options{
+		Headers: http.Header{"X-Goog-User-Project": {projectID}},
+		DetectOpts: &credentials.DetectOptions{
+			Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"},
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("create authorized client: %w", err)
 	}

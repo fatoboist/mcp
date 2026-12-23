@@ -20,8 +20,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -36,7 +39,12 @@ import (
 func CallTool(w io.Writer, serverURL, projectID, toolName string, arguments map[string]any) error {
 	ctx := context.Background()
 
-	httpClient, err := NewAuthorizedHTTPClient(ctx, projectID)
+	httpClient, err := httptransport.NewClient(&httptransport.Options{
+		Headers: http.Header{"X-Goog-User-Project": {projectID}},
+		DetectOpts: &credentials.DetectOptions{
+			Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"},
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("create authorized client: %w", err)
 	}
@@ -77,7 +85,7 @@ func CallTool(w io.Writer, serverURL, projectID, toolName string, arguments map[
 	// A tool that fails returns IsError=true instead of an error, and
 	// describes the failure in its content.
 	if result.IsError {
-		return fmt.Errorf("the %s tool returned an error: %s", toolName, strings.Join(texts, "\n"))
+		return fmt.Errorf("tool %q returned an error: %s", toolName, strings.Join(texts, "\n"))
 	}
 
 	for _, text := range texts {

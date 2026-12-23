@@ -19,7 +19,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 
+	"cloud.google.com/go/auth/credentials"
+	"cloud.google.com/go/auth/httptransport"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -32,7 +35,12 @@ import (
 func ListResources(w io.Writer, serverURL, projectID string) error {
 	ctx := context.Background()
 
-	httpClient, err := NewAuthorizedHTTPClient(ctx, projectID)
+	httpClient, err := httptransport.NewClient(&httptransport.Options{
+		Headers: http.Header{"X-Goog-User-Project": {projectID}},
+		DetectOpts: &credentials.DetectOptions{
+			Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"},
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("create authorized client: %w", err)
 	}
@@ -45,29 +53,21 @@ func ListResources(w io.Writer, serverURL, projectID string) error {
 	}
 	defer session.Close()
 
-	// Follow NextCursor until the server returns every page. Transport,
-	// authentication, and protocol errors return an error. JSON-RPC errors
-	// are a *jsonrpc.Error with a Code.
+	// session.Resources follows NextCursor until the server returns every page.
+	// Transport, authentication, and protocol errors return an error. JSON-RPC
+	// errors are a *jsonrpc.Error with a Code.
 	count := 0
-	params := &mcp.ListResourcesParams{}
-	for {
-		result, err := session.ListResources(ctx, params)
+	for resource, err := range session.Resources(ctx, nil) {
 		if err != nil {
 			return fmt.Errorf("resources/list: %w", err)
 		}
-		for _, resource := range result.Resources {
-			// The MIME type is optional.
-			if resource.MIMEType != "" {
-				fmt.Fprintf(w, "%s (%s): %s\n", resource.URI, resource.MIMEType, resource.Name)
-			} else {
-				fmt.Fprintf(w, "%s: %s\n", resource.URI, resource.Name)
-			}
-			count++
+		// The MIME type is optional.
+		if resource.MIMEType != "" {
+			fmt.Fprintf(w, "%s (%s): %s\n", resource.URI, resource.MIMEType, resource.Name)
+		} else {
+			fmt.Fprintf(w, "%s: %s\n", resource.URI, resource.Name)
 		}
-		if result.NextCursor == "" {
-			break
-		}
-		params.Cursor = result.NextCursor
+		count++
 	}
 
 	if count == 0 {
